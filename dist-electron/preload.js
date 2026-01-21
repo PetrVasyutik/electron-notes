@@ -1,1 +1,1 @@
-"use strict";const e=require("electron");e.contextBridge.exposeInMainWorld("electronAPI",{});
+"use strict";const e=require("electron");e.contextBridge.exposeInMainWorld("electronAPI",{loadNotes:()=>e.ipcRenderer.invoke("notes:load"),saveNote:o=>e.ipcRenderer.invoke("notes:save",o),deleteNote:o=>e.ipcRenderer.invoke("notes:delete",o)});

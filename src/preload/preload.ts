@@ -1,5 +1,7 @@
-import { contextBridge } from 'electron';
+import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('electronAPI', {
-  // Здесь будут методы для IPC коммуникации
+  loadNotes: () => ipcRenderer.invoke('notes:load'),
+  saveNote: (note: any) => ipcRenderer.invoke('notes:save', note),
+  deleteNote: (noteId: string) => ipcRenderer.invoke('notes:delete', noteId),
 });

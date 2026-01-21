@@ -1,5 +1,11 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import { join } from 'path';
+import { promises as fs } from 'fs';
+
+function getNotesFilePath() {
+  const userDataPath = app.getPath('userData');
+  return join(userDataPath, 'notes.json');
+}
 
 function createWindow() {
   const mainWindow = new BrowserWindow({
@@ -20,6 +26,97 @@ function createWindow() {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
   }
 }
+
+ipcMain.handle('notes:load', async () => {
+  const filePath = getNotesFilePath();
+
+  try {
+    const data = await fs.readFile(filePath, 'utf-8');
+    const notes = JSON.parse(data);
+    return Array.isArray(notes) ? notes : [];
+  } catch (err: any) {
+    // Если файла нет — возвращаем пустой массив
+    if (err.code === 'ENOENT') {
+      return [];
+    }
+
+    console.error('Failed to load notes:', err);
+    return [];
+  }
+});
+
+ipcMain.handle('notes:save', async (_event, note: any) => {
+  const filePath = getNotesFilePath();
+
+  try {
+    // Загружаем существующие заметки
+    let notes: any[] = [];
+    try {
+      const data = await fs.readFile(filePath, 'utf-8');
+      notes = JSON.parse(data);
+      if (!Array.isArray(notes)) notes = [];
+    } catch (err: any) {
+      if (err.code !== 'ENOENT') {
+        throw err;
+      }
+    }
+
+    // Проверяем, существует ли заметка (редактирование) или создаём новую
+    const existingIndex = notes.findIndex((n: any) => n.id === note.id);
+
+    if (existingIndex >= 0) {
+      // Обновляем существующую заметку
+      notes[existingIndex] = {
+        ...note,
+        updatedAt: new Date().toISOString()
+      };
+    } else {
+      // Создаём новую заметку
+      const newNote = {
+        ...note,
+        id: note.id || Date.now().toString(),
+        createdAt: note.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      notes.push(newNote);
+    }
+
+    // Сохраняем обратно в файл
+    await fs.writeFile(filePath, JSON.stringify(notes, null, 2), 'utf-8');
+    return { success: true };
+  } catch (err: any) {
+    console.error('Failed to save note:', err);
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('notes:delete', async (_event, noteId: string) => {
+  const filePath = getNotesFilePath();
+
+  try {
+    // Загружаем существующие заметки
+    let notes: any[] = [];
+    try {
+      const data = await fs.readFile(filePath, 'utf-8');
+      notes = JSON.parse(data);
+      if (!Array.isArray(notes)) notes = [];
+    } catch (err: any) {
+      if (err.code !== 'ENOENT') {
+        throw err;
+      }
+    }
+
+    // Удаляем заметку по ID
+    const filteredNotes = notes.filter((n: any) => n.id !== noteId);
+
+    // Сохраняем обратно в файл
+    await fs.writeFile(filePath, JSON.stringify(filteredNotes, null, 2), 'utf-8');
+    return { success: true };
+  } catch (err: any) {
+    console.error('Failed to delete note:', err);
+    return { success: false, error: err.message };
+  }
+});
 
 app.whenReady().then(() => {
   createWindow();
