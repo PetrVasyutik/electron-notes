@@ -1,0 +1,33 @@
+{
+  "name": "electron-notes",
+  "version": "1.0.0",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "electron:build": "vite build --config electron.vite.config.ts",
+    "electron:dev": "electron .",
+    "start": "npm run electron:build && concurrently \"npm run dev\" \"wait-on http://localhost:5178 && npm run electron:dev\"",
+    "build:all": "npm run build && npm run electron:build"
+},
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "electron": "^40.0.0",
+    "pinia": "^3.0.4",
+    "vue": "^3.5.26"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.9",
+    "@vitejs/plugin-vue": "^6.0.3",
+    "concurrently": "^9.2.1",
+    "electron-builder": "^26.4.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1",
+    "wait-on": "^9.0.3"
+  }
+}
