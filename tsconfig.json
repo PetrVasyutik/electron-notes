@@ -24,6 +24,6 @@
     "types": ["vite/client"],
     "skipDefaultLibCheck": true
   },
-  "include": ["src/**/*", "vue-shim.d.ts"],
+  "include": ["src/**/*", "vue-shim.d.ts", "src/renderer/types/electron.d.ts"],
   "exclude": ["node_modules", "dist"]
 }

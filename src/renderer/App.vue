@@ -13,6 +13,7 @@
     <main class="app__content">
       <NoteEditor
         v-if="showEditor"
+        :key="editingNote?.id || 'new'"
         :note="editingNote"
         @close="onCloseEditor"
         @saved="onNoteSaved"
@@ -37,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch, nextTick } from 'vue';
 import { useNotesStore } from '@/stores/noteStores';
 import NotesList from '@/components/NoteList.vue';
 import NoteEditor from '@/components/NoteEditor.vue';
@@ -51,9 +52,69 @@ onMounted(() => {
   notesStore.loadNotes();
 });
 
-function onCreateNote() {
+// Отслеживаем открытие редактора и активируем окно
+watch(showEditor, async (newValue) => {
+  if (newValue) {
+    // Активируем окно сразу (не ждём завершения)
+    if (window.electronAPI && window.electronAPI.focusWindow) {
+      window.electronAPI.focusWindow().catch(() => {});
+    }
+    
+    // Устанавливаем фокус сразу после рендера
+    await nextTick();
+    
+    const setFocus = () => {
+      const titleInput = document.getElementById('title') as HTMLInputElement;
+      if (titleInput) {
+        titleInput.focus();
+        if (document.activeElement !== titleInput) {
+          setTimeout(() => {
+            if (titleInput && document.activeElement !== titleInput) {
+              titleInput.click();
+              titleInput.focus();
+            }
+          }, 10);
+        }
+      }
+    };
+    
+    // Множественные попытки через requestAnimationFrame
+    setFocus();
+    requestAnimationFrame(setFocus);
+    requestAnimationFrame(() => requestAnimationFrame(setFocus));
+    
+    // Также пробуем через короткие setTimeout
+    setTimeout(setFocus, 0);
+    setTimeout(setFocus, 10);
+    setTimeout(setFocus, 20);
+    setTimeout(setFocus, 50);
+    setTimeout(setFocus, 100);
+    setTimeout(setFocus, 200);
+    setTimeout(setFocus, 300);
+  }
+});
+
+async function onCreateNote() {
   editingNote.value = null;
   showEditor.value = true;
+  
+  // Активируем окно перед открытием редактора
+  if (window.electronAPI && window.electronAPI.focusWindow) {
+    try {
+      // Активируем окно с задержкой, чтобы оно успело отрендериться
+      setTimeout(async () => {
+        if (window.electronAPI && window.electronAPI.focusWindow) {
+          await window.electronAPI.focusWindow();
+          // Даём время окну активироваться
+          await new Promise(resolve => setTimeout(resolve, 200));
+          // Активируем ещё раз для гарантии
+          await window.electronAPI.focusWindow();
+        }
+      }, 50);
+    } catch (err) {
+      console.warn('Failed to focus window:', err);
+    }
+  }
 };
 
 function onEditNote(note: Note) {
@@ -68,14 +129,44 @@ function onCloseEditor() {
 
 function onNoteSaved() {
   // Заметка уже сохранена через store в компоненте редактора
+  // Перезагружаем список заметок после сохранения
+  notesStore.loadNotes();
   showEditor.value = false;
   editingNote.value = null;
 };
 
-function onNoteDeleted() {
+async function onNoteDeleted() {
   // Заметка уже удалена через store в компоненте редактора
+  // Закрываем редактор сначала
   showEditor.value = false;
   editingNote.value = null;
+  
+  // Активируем окно сразу после закрытия редактора с задержкой
+  // Задержка нужна, чтобы окно успело закрыть диалог
+  setTimeout(async () => {
+    if (window.electronAPI && window.electronAPI.focusWindow) {
+      try {
+        await window.electronAPI.focusWindow();
+        // Даём больше времени окну активироваться
+        await new Promise(resolve => setTimeout(resolve, 300));
+        // Активируем ещё раз для гарантии
+        await window.electronAPI.focusWindow();
+      } catch (err) {
+        console.warn('Failed to focus window after delete:', err);
+      }
+    }
+  }, 100);
+  
+  // Затем перезагружаем список заметок после удаления
+  // Это делаем асинхронно, чтобы не блокировать UI
+  notesStore.loadNotes().then(() => {
+    // После завершения загрузки снова активируем окно
+    setTimeout(() => {
+      if (window.electronAPI && window.electronAPI.focusWindow) {
+        window.electronAPI.focusWindow().catch(() => {});
+      }
+    }, 200);
+  });
 };
 </script>
 
